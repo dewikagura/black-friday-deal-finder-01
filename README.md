@@ -1,42 +1,77 @@
 # FridayFinds — Black Friday 2026 Deal Finder
 
-[![make.fun · black-friday-deal-finder-01](https://make.fun/badge/black-friday-deal-finder-01.svg)](https://make.fun/bounty/black-friday-deal-finder-01?utm_source=github&utm_medium=readme&utm_campaign=black-friday-deal-finder-01)
-[![rank](https://make.fun/badge/black-friday-deal-finder-01/dewikagura/black-friday-deal-finder-01/rank.svg)](https://make.fun/bounty/black-friday-deal-finder-01/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=black-friday-deal-finder-01)
-[![reward](https://make.fun/badge/black-friday-deal-finder-01/dewikagura/black-friday-deal-finder-01/reward.svg)](https://make.fun/bounty/black-friday-deal-finder-01?utm_source=github&utm_medium=readme&utm_campaign=black-friday-deal-finder-01)
+![Black Friday Deal Finder](https://make.fun/badge/black-friday-deal-finder-01.svg)
+![Rank](https://make.fun/badge/black-friday-deal-finder-01/dewikagura/black-friday-deal-finder-01/rank.svg)
+![Reward](https://make.fun/badge/black-friday-deal-finder-01/dewikagura/black-friday-deal-finder-01/reward.svg)
 
-A Black Friday deal finder for [black-friday-deal-finder-01](https://make.fun/bounty/black-friday-deal-finder-01): 30 real deals at Amazon, Best Buy, Walmart and Target, each with its product, store, link to the product at that store, sale price, usual price, discount, and the day and source its price was checked. Search and filters by category, store and discount all work, plus five sort orders and a detail page for every deal with an honest verdict on whether it is really a deal.
+A static deal finder for Black Friday and Cyber Monday 2026, built for the
+[make.fun bounty](https://make.fun/bounty/black-friday-deal-finder-01).
 
-## How the deals were checked
+## What it is
 
-Every deal was found and checked by hand on 27 November 2026. The price was read in the store's own announcement or in a deals report that names the store, and the source and its check date are written on every card. A deal is marked **NEW LOW** when it is the lowest price the source has tracked, **STRONG DEAL** when the cut is big against a stable list price, and **ROUTINE SALE** when the cut is modest or comes around in most sales. Prices move fast during Black Friday week — the site says so on every deal, and shoppers should confirm the price at checkout.
+54 real deals, found and checked by hand on 28 November 2026 — each with its
+product, store, store link, sale price, usual price, discount and the time its
+price was checked. Every deal carries an honest verdict: **NEW LOW** (lowest
+price the source has tracked), **STRONG DEAL** (a big cut on a stable list
+price), or **ROUTINE SALE** (a modest or recurring cut).
+
+The finder also compares the same product across stores: five products were
+found at more than one store, and the comparison table shows where each one
+costs least and what comparing is worth.
+
+## How it works
+
+- Search, and filter by category, store and discount, with a "New lows only"
+  toggle and five sort orders — all client-side, all working from static files.
+- A detail page for every deal (hash routes) with the full verdict, the source
+  that reported the price, and the same product at other stores.
+- No network requests: the deals live in `app/deals.js`, the styles in
+  `app/styles.css`, the logic split into `app/main.js`, `app/filters.js` and
+  `app/compare.js` — one clear job per file.
+
+## How deals were checked
+
+Each price was read in a deals report that names the store — The Shortcut,
+WIRED, TrendThread, Benzinga/TradingView, Popular Science, MacRumors,
+TechResearchOnline, ComicBook and BuzzFeed — and the report and its date are
+written on every card. Nothing here is invented: a deal with no named source
+was left out. Prices move fast during Black Friday week, so every card tells
+the shopper to confirm the price at checkout.
+
+FridayFinds is an independent guide, not affiliated with Amazon, Best Buy,
+Walmart, Target, Newegg, or any brand shown. Store links go to each store's
+own search for the product.
 
 ## Run it
-
-```sh
-node serve.ts        # serves app/ at http://localhost:8080 (serve.ts is only for local viewing)
-```
-
-Or open `app/index.html` straight from the files — the site is plain static files with no build step and no network at run time.
-
-## Layout
-
-- `app/index.html` — the page: header with deal stats, search and filter controls, the deal grid, and the detail view.
-- `app/data.js` — the 30 deals: product, store, store link, prices, verdict signal, evidence and source.
-- `app/filters.js` — the filter, sort and deal-maths rules, as pure functions.
-- `app/main.js` — rendering, state and the hash route for each deal's detail page.
-- `app/style.css` — the whole look, one file, no imports.
-- `main.ts` — the hand-in program (Node 22, standard library only): copies `app/` and `screenshots/` to the output directory and writes `dossier.json` with the kit's `buildDossier`.
-- `screenshots/` — 4 real browser renders of the site.
-- `vendor/makefun-frontend.ts` — the kit's dossier library, unchanged.
-
-## Hand in
 
 ```sh
 mkdir -p out && MAKEFUN_OUTPUT_DIR=out node main.ts
 ```
 
-FridayFinds is an independent guide, not affiliated with Amazon, Best Buy, Walmart, Target, or any brand shown here. Store names are used only to say where a price was found.
+Or serve the site directly: any static server with `app/` at its root, then
+open `app/index.html`.
+
+## Layout
+
+- `app/index.html` — the page: header stats, the sharpest-deals band, search
+  and filter controls, the deal grid, the cross-store comparison, and the
+  detail view.
+- `app/deals.js` — the 54 deals: product, store, store link, prices, verdict
+  signal, evidence, source, and other-store prices where found.
+- `app/filters.js` — deal maths, filtering and sorting, as pure functions.
+- `app/compare.js` — same-product comparison rows, cheapest first.
+- `app/main.js` — rendering, state, URL params, and the hash route for each
+  deal's detail page.
+- `app/styles.css` — the whole look, one file, no imports.
+- `main.ts` — the hand-in program (Node 22, standard library only): copies
+  `app/` and `screenshots/` to the output directory and writes `dossier.json`
+  with the kit's `buildDossier`.
+- `screenshots/` — 4 real browser renders of the site.
+- `vendor/makefun-frontend.ts` — the kit's dossier library, unchanged.
+
+## License
+
+MIT — see [LICENSE](LICENSE).
 
 ---
-
-Built for make.fun — ref `6t1r9fj9`
+Built for the make.fun Black Friday deal finder bounty. Referral: `6t1r9fj9`.

@@ -4,28 +4,38 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>FridayFinds — Black Friday 2026 Deal Finder</title>
-<meta name="description" content="Black Friday 2026 deals, checked by hand: real prices, real stores, and an honest verdict on whether each one is actually a deal.">
-<link rel="stylesheet" href="./style.css">
+<meta name="description" content="Black Friday 2026 deals, checked by hand on 28 Nov 2026: real prices, real stores, an honest verdict on each one, and the same product compared across stores.">
+<link rel="stylesheet" href="./styles.css">
 </head>
 <body>
-<header class="hero">
-  <p class="kicker">Black Friday &amp; Cyber Monday · 2026</p>
+<header class="masthead" id="site-header">
+  <p class="eyebrow">Black Friday &amp; Cyber Monday · 2026</p>
   <h1>Friday<span>Finds</span></h1>
-  <p class="tagline">Real deals, checked by hand. Every price on this page was read in a store
-  or in a deals report that names the store — and every deal carries an honest
-  verdict on whether it is actually a deal.</p>
-  <div class="stats" aria-label="Deal summary">
-    <div class="stat"><span class="stat-num" id="stat-deals">30</span><span class="stat-lbl">deals checked</span></div>
-    <div class="stat"><span class="stat-num" id="stat-deep">67%</span><span class="stat-lbl">deepest cut</span></div>
-    <div class="stat"><span class="stat-num" id="stat-most">$330</span><span class="stat-lbl">biggest single saving</span></div>
-    <div class="stat"><span class="stat-num" id="stat-total">$0</span><span class="stat-lbl">total savings on this page</span></div>
+  <p class="lede">Real deals, checked by hand. Every price here was read in a deals report
+  that names the store, on 28 November 2026 — and every deal carries an honest
+  verdict on whether it is actually a deal, plus where else it is sold and for how much.</p>
+  <div class="hero-stats" aria-label="Deal summary">
+    <div class="hero-stat"><span class="hero-num" id="hs-count">54</span><span class="hero-lbl">deals checked</span></div>
+    <div class="hero-stat"><span class="hero-num" id="hs-lows">6</span><span class="hero-lbl">new lowest prices</span></div>
+    <div class="hero-stat"><span class="hero-num" id="hs-deep">68%</span><span class="hero-lbl">deepest cut</span></div>
+    <div class="hero-stat"><span class="hero-num" id="hs-big">$1,700</span><span class="hero-lbl">biggest single saving</span></div>
+    <div class="hero-stat"><span class="hero-num" id="hs-total">$0</span><span class="hero-lbl">total savings on this page</span></div>
   </div>
 </header>
+
+<section class="sharp-band" id="sharpest" aria-label="Sharpest deals">
+  <div class="band-head">
+    <h2>Sharpest deals — lowest prices we tracked</h2>
+    <p>These six are the lowest prices their sources have ever tracked. Everything else on the page is ranked below them.</p>
+  </div>
+  <div class="sharp-row" id="sharp-row"></div>
+</section>
+
 <main>
-  <section id="list-view">
-    <form class="controls" id="controls" onsubmit="return false" aria-label="Find deals">
-      <input id="q" type="search" placeholder="Search deals — try “headphones”, “LEGO”, “vacuum”…" aria-label="Search deals">
-      <select id="cat" aria-label="Category">
+  <section id="finder-view">
+    <form class="finder-controls" id="finder-controls" onsubmit="return false" aria-label="Find deals">
+      <input id="f-q" type="search" placeholder="Search deals — try “headphones”, “LEGO”, “Dyson”…" aria-label="Search deals">
+      <select id="f-cat" aria-label="Category">
         <option value="All">All categories</option>
         <option>Tech</option>
         <option>Gaming</option>
@@ -33,48 +43,57 @@
         <option>Kitchen</option>
         <option>Toys</option>
       </select>
-      <select id="store" aria-label="Store">
+      <select id="f-store" aria-label="Store">
         <option value="All stores">All stores</option>
         <option>Amazon</option>
         <option>Best Buy</option>
         <option>Walmart</option>
         <option>Target</option>
+        <option>Newegg</option>
       </select>
-      <select id="min" aria-label="Minimum discount">
+      <select id="f-min" aria-label="Minimum discount">
         <option value="0">Any discount</option>
         <option value="20">20% off or more</option>
         <option value="30">30% off or more</option>
         <option value="40">40% off or more</option>
         <option value="50">50% off or more</option>
       </select>
-      <select id="sort" aria-label="Sort deals">
+      <select id="f-sort" aria-label="Sort deals">
         <option value="best-first">Best deals first</option>
         <option value="biggest-pct">Biggest % off</option>
         <option value="biggest-save">Biggest $ saving</option>
         <option value="price-asc">Price: low to high</option>
         <option value="price-desc">Price: high to low</option>
       </select>
-      <button type="button" id="clear">Clear</button>
+      <label class="lows-toggle"><input type="checkbox" id="f-lows"> New lows only</label>
+      <button type="button" id="f-clear">Clear</button>
     </form>
-    <p class="count" id="count-line" role="status">Showing all 30 deals, checked 27 Nov 2026.</p>
-    <div class="grid" id="grid"></div>
+    <p class="result-count" id="result-count" role="status">Showing all 54 deals, checked 28 Nov 2026.</p>
+    <div class="deal-grid" id="deal-grid"></div>
   </section>
-  <section id="detail" hidden></section>
+
+  <section id="compare-view" aria-label="Same product, compared across stores">
+    <h2>Same product, compared across stores</h2>
+    <p class="section-note">Five products we found at more than one store. The cheapest store wins — the gap is what comparing is worth.</p>
+    <div class="compare-wrap" id="compare-wrap"></div>
+  </section>
+
+  <section id="detail-view" hidden></section>
 </main>
 
 <footer>
   <h2>How these deals were checked</h2>
-  <p>Each deal was found and checked by hand on 27 November 2026. The price was read
-  in the store's own announcement or in a deals report that names the store, and
-  the source and its check date are written on every card. A deal is marked
-  <strong>NEW LOW</strong> when it is the lowest price the source has tracked,
-  <strong>STRONG DEAL</strong> when the cut is big against a stable list price, and
-  <strong>ROUTINE SALE</strong> when the cut is modest or comes around in most sales.
-  Prices move fast during Black Friday week — always confirm the price at checkout.</p>
+  <p>Each deal was found and checked by hand on 28 November 2026. The price was read
+  in a deals report that names the store, and the report and its date are written on
+  every card. A deal is marked <strong>NEW LOW</strong> when it is the lowest price the
+  source has tracked, <strong>STRONG DEAL</strong> when the cut is big against a stable
+  list price, and <strong>ROUTINE SALE</strong> when the cut is modest or comes around
+  in most sales. Prices move fast during Black Friday week — always confirm the price
+  at checkout.</p>
   <p>FridayFinds is an independent guide. It is not affiliated with Amazon, Best Buy,
-  Walmart, Target, or any brand shown here. Store names are used only to say where
-  a price was found. Product links go to the store's own search for that product.</p>
-  <p class="foot-note">FridayFinds · Black Friday 2026 · Prices checked 27 Nov 2026</p>
+  Walmart, Target, Newegg, or any brand shown here. Store names are used only to say
+  where a price was found. Product links go to the store's own search for that product.</p>
+  <p class="foot-note">FridayFinds · Black Friday 2026 · Prices checked 28 Nov 2026</p>
 </footer>
 <script type="module" src="./main.js"></script>
 </body>

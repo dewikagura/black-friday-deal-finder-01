@@ -1,173 +1,223 @@
-// FridayFinds — the deal finder's rendering and state.
+// FridayFinds v2 — rendering, state and routing.
 // One job: turn the deal data into a working page. Search, category, store
-// and discount filters, five sort orders, and a detail page per deal on a
-// hash route. Filters also read from the URL (?q=&cat=&store=&min=&sort=),
-// so a link can open the finder already filtered.
+// and discount filters plus a new-lows-only toggle, five sort orders, a
+// cross-store comparison table, and a detail page per deal on a hash route.
+// Filters also read from the URL (?q=&cat=&store=&min=&sort=&lows=1), so a
+// link can open the finder already filtered.
 
-import { DEALS, CHECKED_DAY, CATEGORIES, STORES, SIGNALS } from './data.js';
-import { discountPct, savedUsd, money, applyFilters, viewStats } from './filters.js';
+import { DEALS, CHECKED_DAY, CATEGORIES, STORES } from './deals.js';
+import { cutPercent, dollarsSaved, asMoney, blankQuery, applyQuery, listSummary, signalInfo } from './filters.js';
+import { buildComparisons, comparisonSaving, comparisonVerdict } from './compare.js';
 
-const grid = document.getElementById('grid');
-const countLine = document.getElementById('count-line');
-const detail = document.getElementById('detail');
-const listView = document.getElementById('list-view');
+const grid = document.getElementById('deal-grid');
+const countLine = document.getElementById('result-count');
+const detailView = document.getElementById('detail-view');
+const finderView = document.getElementById('finder-view');
+const compareView = document.getElementById('compare-view');
+const sharpRow = document.getElementById('sharp-row');
 
-const state = {
-  query: '',
-  category: 'All',
-  store: 'All stores',
-  minPct: 0,
-  sort: 'best-first',
-};
+const query = blankQuery();
 
-function readUrl() {
+function readParams() {
   const p = new URLSearchParams(location.search);
-  state.query = p.get('q') || '';
-  state.category = CATEGORIES.includes(p.get('cat')) ? p.get('cat') : 'All';
-  state.store = STORES.includes(p.get('store')) ? p.get('store') : 'All stores';
-  state.minPct = Number.parseInt(p.get('min') || '0', 10) || 0;
+  query.text = p.get('q') || '';
+  query.category = CATEGORIES.includes(p.get('cat')) ? p.get('cat') : 'All';
+  query.store = STORES.includes(p.get('store')) ? p.get('store') : 'All stores';
+  query.minCut = Number.parseInt(p.get('min') || '0', 10) || 0;
+  query.newLowsOnly = p.get('lows') === '1';
   const sorts = ['best-first', 'biggest-pct', 'biggest-save', 'price-asc', 'price-desc'];
-  state.sort = sorts.includes(p.get('sort')) ? p.get('sort') : 'best-first';
+  query.sort = sorts.includes(p.get('sort')) ? p.get('sort') : 'best-first';
 }
 
-function signalBadge(deal) {
-  const s = SIGNALS[deal.signal] || SIGNALS.strong;
-  return `<span class="badge badge-${deal.signal}" title="${s.note}">${s.label}</span>`;
+function storeGlyph(store) {
+  const marks = { Amazon: 'a', 'Best Buy': 'BB', Walmart: 'W', Target: 'T', Newegg: 'N' };
+  return `<span class="store-glyph" aria-hidden="true">${marks[store] || store[0]}</span>`;
 }
 
-function storeMark(store) {
-  const letters = { Amazon: 'a', 'Best Buy': 'BB', Walmart: 'W', Target: 'T' };
-  return `<span class="store-mark" aria-hidden="true">${letters[store] || store[0]}</span>`;
+function verdictChip(deal) {
+  const info = signalInfo(deal);
+  return `<span class="verdict verdict-${deal.signal}" title="${info.note}">${info.label}</span>`;
 }
 
-function dealCard(deal) {
-  const pct = discountPct(deal);
-  const saved = savedUsd(deal);
-  const also = (deal.alsoAt || [])
-    .map((a) => `${a.store} ${money(a.price)}`)
-    .join(' · ');
+function extraStoresLine(deal) {
+  const others = deal.alsoAt || [];
+  if (!others.length) return '';
+  const bits = others.map((o) => `${o.store} ${asMoney(o.price)}`).join(' · ');
+  return `<p class="also-line">Also: ${bits}</p>`;
+}
+
+function cardHtml(deal) {
+  const pct = cutPercent(deal);
+  const saved = dollarsSaved(deal);
   return `
-  <article class="card" data-id="${deal.id}">
-    <div class="card-top">
-      ${storeMark(deal.store)}
-      <span class="card-cat">${deal.category}</span>
-      ${signalBadge(deal)}
+  <article class="deal-card" data-id="${deal.id}">
+    <div class="card-head">
+      ${storeGlyph(deal.store)}
+      <span class="card-kind">${deal.category}</span>
+      ${verdictChip(deal)}
     </div>
-    <h3 class="card-name"><a href="#/deal/${deal.id}">${deal.name}</a></h3>
+    <h3 class="card-title"><a href="#/deal/${deal.id}">${deal.name}</a></h3>
     <p class="card-blurb">${deal.blurb}</p>
-    <div class="card-prices">
-      <span class="sale">${money(deal.sale)}</span>
-      <span class="was">${money(deal.was)}</span>
-      <span class="pct">−${pct}%</span>
+    <div class="price-row">
+      <span class="price-now">${asMoney(deal.sale)}</span>
+      <span class="price-was">${asMoney(deal.was)}</span>
+      <span class="cut-chip">−${pct}%</span>
     </div>
-    <p class="card-save">You save ${money(saved)} at ${deal.store}</p>
-    ${also ? `<p class="card-also">Also: ${also}</p>` : ''}
-    <p class="card-checked">Checked ${CHECKED_DAY} · ${deal.source}</p>
-    <div class="card-actions">
-      <a class="btn" href="${deal.storeUrl}" target="_blank" rel="noopener">View at ${deal.store} ↗</a>
-      <a class="btn btn-ghost" href="#/deal/${deal.id}">Details</a>
+    <p class="save-line">You save ${asMoney(saved)} at ${deal.store}</p>
+    ${extraStoresLine(deal)}
+    <p class="checked-line">Checked ${CHECKED_DAY} · ${deal.source}</p>
+    <div class="card-cta">
+      <a class="cta" href="${deal.storeUrl}" target="_blank" rel="noopener">View at ${deal.store} ↗</a>
+      <a class="cta cta-plain" href="#/deal/${deal.id}">Details</a>
     </div>
   </article>`;
 }
 
-function renderStats(list) {
-  const s = viewStats(list);
-  const el = document.getElementById('stat-deals');
-  if (el) el.textContent = s.count;
-  const deep = document.getElementById('stat-deep');
-  if (deep) deep.textContent = s.deepest + '%';
-  const most = document.getElementById('stat-most');
-  if (most) most.textContent = money(s.mostSaved);
-  const total = document.getElementById('stat-total');
-  if (total) total.textContent = '$' + s.totalSaved.toLocaleString('en-US');
+function paintHero(list) {
+  const s = listSummary(list);
+  const set = (id, text) => { const el = document.getElementById(id); if (el) el.textContent = text; };
+  set('hs-count', String(s.count));
+  set('hs-lows', String(s.lows));
+  set('hs-deep', s.deepest + '%');
+  set('hs-big', asMoney(s.biggest));
+  set('hs-total', '$' + s.total.toLocaleString('en-US'));
 }
 
-function renderList() {
-  const list = applyFilters(DEALS, state);
-  grid.innerHTML = list.map(dealCard).join('') ||
-    '<p class="empty">No deals match those filters. Try clearing the search or lowering the discount.</p>';
+function paintSharpest() {
+  const lows = DEALS.filter((d) => d.signal === 'new-low');
+  sharpRow.innerHTML = lows.map((deal) => `
+    <a class="sharp-card" href="#/deal/${deal.id}">
+      <span class="sharp-name">${deal.name}</span>
+      <span class="sharp-price">${asMoney(deal.sale)} <s>${asMoney(deal.was)}</s> <b>−${cutPercent(deal)}%</b></span>
+      <span class="sharp-store">${deal.store} · checked ${CHECKED_DAY}</span>
+    </a>`).join('');
+}
+
+function paintGrid() {
+  const list = applyQuery(DEALS, query);
+  grid.innerHTML = list.map(cardHtml).join('') ||
+    '<p class="no-results">No deals match those filters. Try clearing the search or lowering the discount.</p>';
   countLine.textContent = list.length === DEALS.length
     ? `Showing all ${list.length} deals, checked ${CHECKED_DAY}.`
     : `Showing ${list.length} of ${DEALS.length} deals.`;
-  renderStats(list);
+  paintHero(list);
 }
 
-function renderDetail(id) {
+function paintCompare() {
+  const rows = buildComparisons(DEALS);
+  document.getElementById('compare-wrap').innerHTML = rows.map((row) => {
+    const cells = row.entries.map((e) => `
+      <tr class="${e.best ? 'cheapest-row' : ''}">
+        <td>${e.store}${e.best ? ' ★ cheapest' : ''}</td>
+        <td>${asMoney(e.price)}</td>
+        <td>${e.note}</td>
+      </tr>`).join('');
+    return `
+    <div class="compare-card">
+      <h3><a href="#/deal/${row.id}">${row.name}</a></h3>
+      <p class="compare-verdict">${comparisonVerdict(row)} Comparing saves ${asMoney(comparisonSaving(row))}.</p>
+      <table class="compare-table">
+        <thead><tr><th>Store</th><th>Price</th><th>Note</th></tr></thead>
+        <tbody>${cells}</tbody>
+      </table>
+    </div>`;
+  }).join('');
+}
+
+function paintDetail(id) {
   const deal = DEALS.find((d) => d.id === id);
   if (!deal) {
     location.hash = '#/';
     return;
   }
-  // The header stats describe the whole catalogue, even on a detail page.
-  renderStats(DEALS);
-  const pct = discountPct(deal);
-  const saved = savedUsd(deal);
-  const s = SIGNALS[deal.signal] || SIGNALS.strong;
-  const also = (deal.alsoAt || []).map((a) =>
-    `<li>${a.store}: <strong>${money(a.price)}</strong> <span class="muted">(${a.note})</span></li>`).join('');
-  detail.innerHTML = `
-  <a class="back" href="#/">← All deals</a>
-  <div class="detail-card">
-    <div class="card-top">${storeMark(deal.store)}<span class="card-cat">${deal.category}</span>${signalBadge(deal)}</div>
+  paintHero(DEALS);
+  const pct = cutPercent(deal);
+  const saved = dollarsSaved(deal);
+  const info = signalInfo(deal);
+  const others = (deal.alsoAt || []).map((o) =>
+    `<li>${o.store}: <strong>${asMoney(o.price)}</strong> <span class="dim">(${o.note})</span></li>`).join('');
+  detailView.innerHTML = `
+  <a class="back-link" href="#/">← All deals</a>
+  <div class="detail-panel">
+    <div class="card-head">${storeGlyph(deal.store)}<span class="card-kind">${deal.category}</span>${verdictChip(deal)}</div>
     <h2>${deal.name}</h2>
     <p class="detail-blurb">${deal.blurb}</p>
     <div class="detail-prices">
-      <div><span class="lbl">Sale price</span><span class="sale big">${money(deal.sale)}</span></div>
-      <div><span class="lbl">Usual price</span><span class="was big">${money(deal.was)}</span></div>
-      <div><span class="lbl">Discount</span><span class="pct big">−${pct}%</span></div>
-      <div><span class="lbl">You save</span><span class="save big">${money(saved)}</span></div>
+      <div><span class="d-lbl">Sale price</span><span class="price-now big">${asMoney(deal.sale)}</span></div>
+      <div><span class="d-lbl">Usual price</span><span class="price-was big">${asMoney(deal.was)}</span></div>
+      <div><span class="d-lbl">Discount</span><span class="cut-chip big">−${pct}%</span></div>
+      <div><span class="d-lbl">You save</span><span class="save-big">${asMoney(saved)}</span></div>
     </div>
     <h3>Is it really a deal?</h3>
-    <p><strong>${s.label}.</strong> ${deal.evidence}</p>
+    <p><strong>${info.label}.</strong> ${deal.evidence}</p>
     <h3>Where this price was checked</h3>
     <p>Checked ${CHECKED_DAY}. Source: ${deal.source}.</p>
-    ${also ? `<h3>Same product at other stores</h3><ul>${also}</ul>` : ''}
-    <div class="card-actions">
-      <a class="btn" href="${deal.storeUrl}" target="_blank" rel="noopener">View at ${deal.store} ↗</a>
-      <a class="btn btn-ghost" href="#/">Back to all deals</a>
+    ${others ? `<h3>Same product at other stores</h3><ul>${others}</ul>` : ''}
+    <div class="card-cta">
+      <a class="cta" href="${deal.storeUrl}" target="_blank" rel="noopener">View at ${deal.store} ↗</a>
+      <a class="cta cta-plain" href="#/">Back to all deals</a>
     </div>
-    <p class="muted">Prices move fast during the sale — confirm the price at checkout before you buy.</p>
+    <p class="dim">Prices move fast during the sale — confirm the price at checkout before you buy.</p>
   </div>`;
-  listView.hidden = true;
-  detail.hidden = false;
-  window.scrollTo(0, 0);
+  finderView.hidden = true;
+  compareView.hidden = true;
+  document.getElementById('sharpest').hidden = true;
+  document.getElementById('site-header').hidden = true;
+  detailView.hidden = false;
+  detailView.scrollIntoView();
 }
 
-function route() {
+function showFinder() {
+  detailView.hidden = true;
+  finderView.hidden = false;
+  compareView.hidden = false;
+  document.getElementById('sharpest').hidden = false;
+  document.getElementById('site-header').hidden = false;
+  paintGrid();
+}
+
+function onRoute() {
   const m = location.hash.match(/^#\/deal\/([\w-]+)$/);
-  if (m) {
-    renderDetail(m[1]);
-  } else {
-    detail.hidden = true;
-    listView.hidden = false;
-    renderList();
+  if (m) paintDetail(m[1]);
+  else {
+    showFinder();
+    // A plain anchor deep-link (for example #deal-grid) scrolls to that part
+    // of the finder after it renders, so a shared link can open the page
+    // already looking at the grid or the comparison table.
+    const target = location.hash ? document.querySelector(location.hash) : null;
+    if (target) target.scrollIntoView();
   }
 }
 
-function wireControls() {
-  const q = document.getElementById('q');
-  const cat = document.getElementById('cat');
-  const store = document.getElementById('store');
-  const min = document.getElementById('min');
-  const sort = document.getElementById('sort');
-  q.value = state.query;
-  cat.value = state.category;
-  store.value = state.store;
-  min.value = String(state.minPct);
-  sort.value = state.sort;
-  q.addEventListener('input', () => { state.query = q.value; renderList(); });
-  cat.addEventListener('change', () => { state.category = cat.value; renderList(); });
-  store.addEventListener('change', () => { state.store = store.value; renderList(); });
-  min.addEventListener('change', () => { state.minPct = Number.parseInt(min.value, 10) || 0; renderList(); });
-  sort.addEventListener('change', () => { state.sort = sort.value; renderList(); });
-  document.getElementById('clear').addEventListener('click', () => {
-    Object.assign(state, { query: '', category: 'All', store: 'All stores', minPct: 0, sort: 'best-first' });
-    wireControls();
-    renderList();
+function bindControls() {
+  const qEl = document.getElementById('f-q');
+  const catEl = document.getElementById('f-cat');
+  const storeEl = document.getElementById('f-store');
+  const minEl = document.getElementById('f-min');
+  const sortEl = document.getElementById('f-sort');
+  const lowsEl = document.getElementById('f-lows');
+  qEl.value = query.text;
+  catEl.value = query.category;
+  storeEl.value = query.store;
+  minEl.value = String(query.minCut);
+  sortEl.value = query.sort;
+  lowsEl.checked = query.newLowsOnly;
+  qEl.addEventListener('input', () => { query.text = qEl.value; paintGrid(); });
+  catEl.addEventListener('change', () => { query.category = catEl.value; paintGrid(); });
+  storeEl.addEventListener('change', () => { query.store = storeEl.value; paintGrid(); });
+  minEl.addEventListener('change', () => { query.minCut = Number.parseInt(minEl.value, 10) || 0; paintGrid(); });
+  sortEl.addEventListener('change', () => { query.sort = sortEl.value; paintGrid(); });
+  lowsEl.addEventListener('change', () => { query.newLowsOnly = lowsEl.checked; paintGrid(); });
+  document.getElementById('f-clear').addEventListener('click', () => {
+    Object.assign(query, blankQuery());
+    bindControls();
+    paintGrid();
   });
 }
 
-readUrl();
-wireControls();
-window.addEventListener('hashchange', route);
-route();
+readParams();
+bindControls();
+paintSharpest();
+paintCompare();
+window.addEventListener('hashchange', onRoute);
+onRoute();
